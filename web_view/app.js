@@ -15,6 +15,8 @@ const state = {
   selectedSkin: 'skin_fair_warm',
   autoRotate: true,
   idleBob: true,
+  crispProjection: true,
+  projAxis: 0, // 0:+Z, 1:-Z, 2:+X, 3:-X
   smoothMesh: false,
   unlitColor: false,
   wireframe: false,
@@ -22,6 +24,14 @@ const state = {
   bgMode: 0,
   tossTime: -1,
 };
+
+const projAxes = [
+  { label: '+Z', dir: new THREE.Vector3(0, 0, 1) },
+  { label: '-Z', dir: new THREE.Vector3(0, 0, -1) },
+  { label: '+X', dir: new THREE.Vector3(1, 0, 0) },
+  { label: '-X', dir: new THREE.Vector3(-1, 0, 0) },
+];
+const projTexCache = new Map();
 
 const bgPresets = [
   { label: 'Pastel', css: 'radial-gradient(circle at 50% 35%, #fff5f8 0%, #f5dce6 100%)' },
@@ -159,8 +169,89 @@ function smoothGeometryPositions(geometry, iterations = 2, factor = 0.45) {
   posAttr.needsUpdate = true;
 }
 
-function buildMaterial(hasVertexColors) {
-  if (state.unlitColor) {
+// Load PNG, flood-fill remove flat off-white background from borders, and crop tightly to character/item
+function loadCrispProjectionTexture(pngUrl) {
+  if (projTexCache.has(pngUrl)) return projTexCache.get(pngUrl);
+  const p = new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const id = ctx.getImageData(0, 0, w, h);
+      const d = id.data;
+
+      // Sample corner background color
+      const br = d[0], bg = d[1], bb = d[2];
+      const visited = new Uint8Array(w * h);
+      const stack = [];
+      const push = (x, y) => {
+        if (x < 0 || y < 0 || x >= w || y >= h) return;
+        const idx = y * w + x;
+        if (visited[idx]) return;
+        const o = idx * 4;
+        const diff = Math.abs(d[o] - br) + Math.abs(d[o + 1] - bg) + Math.abs(d[o + 2] - bb);
+        if (diff < 46) {
+          visited[idx] = 1;
+          stack.push(idx);
+        }
+      };
+
+      for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+      for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+
+      while (stack.length) {
+        const idx = stack.pop();
+        d[idx * 4 + 3] = 0; // transparent background
+        const x = idx % w;
+        const y = (idx - x) / w;
+        push(x + 1, y); push(x - 1, y); push(x, y + 1); push(x, y - 1);
+      }
+
+      // Compute tight silhouette bounding box
+      let minX = w, minY = h, maxX = 0, maxY = 0;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (d[(y * w + x) * 4 + 3] > 20) {
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      ctx.putImageData(id, 0, 0);
+
+      // Crop tightly into crisp texture
+      const cw = Math.max(1, maxX - minX + 1);
+      const ch = Math.max(1, maxY - minY + 1);
+      const crop = document.createElement('canvas');
+      crop.width = cw;
+      crop.height = ch;
+      crop.getContext('2d').drawImage(c, minX, minY, cw, ch, 0, 0, cw, ch);
+
+      const tex = new THREE.CanvasTexture(crop);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.needsUpdate = true;
+      resolve(tex);
+    };
+    img.onerror = () => resolve(null);
+    img.src = pngUrl;
+  });
+  projTexCache.set(pngUrl, p);
+  return p;
+}
+
+function buildMaterial(hasVertexColors, projTex = null, localBounds = null) {
+  if (state.unlitColor && !(state.crispProjection && projTex)) {
     return new THREE.MeshBasicMaterial({
       color: 0xffffff,
       vertexColors: hasVertexColors,
@@ -168,19 +259,98 @@ function buildMaterial(hasVertexColors) {
       side: THREE.DoubleSide,
     });
   }
-  return new THREE.MeshPhysicalMaterial({
-    color: 0xffffff,
-    vertexColors: hasVertexColors,
-    roughness: 0.42,
-    metalness: 0.04,
-    clearcoat: 0.28,
-    clearcoatRoughness: 0.32,
-    sheen: 0.25,
-    sheenRoughness: 0.65,
-    sheenColor: new THREE.Color(0xfff0f5),
-    wireframe: state.wireframe,
-    flatShading: false,
-    side: THREE.DoubleSide,
+
+  const mat = state.unlitColor
+    ? new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        vertexColors: hasVertexColors,
+        wireframe: state.wireframe,
+        side: THREE.DoubleSide,
+      })
+    : new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        vertexColors: hasVertexColors,
+        roughness: 0.42,
+        metalness: 0.04,
+        clearcoat: 0.28,
+        clearcoatRoughness: 0.32,
+        sheen: 0.25,
+        sheenRoughness: 0.65,
+        sheenColor: new THREE.Color(0xfff0f5),
+        wireframe: state.wireframe,
+        flatShading: false,
+        side: THREE.DoubleSide,
+      });
+
+  if (state.crispProjection && projTex && localBounds) {
+    const axisDir = projAxes[state.projAxis].dir.clone();
+    mat.userData.projTex = projTex;
+    mat.userData.localBounds = localBounds;
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uProjTex = { value: projTex };
+      shader.uniforms.uBoxMin = { value: localBounds.min.clone() };
+      shader.uniforms.uBoxMax = { value: localBounds.max.clone() };
+      shader.uniforms.uFrontDir = { value: axisDir };
+      shader.uniforms.uUseXProj = { value: Math.abs(axisDir.x) > 0.5 ? 1.0 : 0.0 };
+
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          varying vec3 vObjPos;
+          varying vec3 vObjNorm;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          vObjPos = position;
+          vObjNorm = normalize(normal);`
+        );
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform sampler2D uProjTex;
+          uniform vec3 uBoxMin;
+          uniform vec3 uBoxMax;
+          uniform vec3 uFrontDir;
+          uniform float uUseXProj;
+          varying vec3 vObjPos;
+          varying vec3 vObjNorm;`
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          vec3 _span = max(uBoxMax - uBoxMin, vec3(0.001));
+          vec3 _rel = (vObjPos - uBoxMin) / _span;
+          float _u = mix(_rel.x, _rel.z, uUseXProj);
+          if (uFrontDir.z < -0.5 || uFrontDir.x > 0.5) {
+            _u = 1.0 - _u;
+          }
+          float _v = _rel.y;
+          vec4 _ptex = texture2D(uProjTex, vec2(_u, _v));
+          float _facing = smoothstep(0.08, 0.48, dot(normalize(vObjNorm), uFrontDir));
+          float _inBox = step(0.0, _u) * step(_u, 1.0) * step(0.0, _v) * step(_v, 1.0);
+          float _mask = _facing * _inBox * smoothstep(0.15, 0.85, _ptex.a);
+          diffuseColor.rgb = mix(diffuseColor.rgb, _ptex.rgb, _mask);`
+        );
+    };
+    mat.customProgramCacheKey = () => `yuna-proj-${state.projAxis}-${state.unlitColor}`;
+  }
+
+  return mat;
+}
+
+function refreshAllMaterials() {
+  stageGroup.traverse((obj) => {
+    if (obj.isMesh && obj.geometry) {
+      const hasCol = Boolean(obj.geometry.attributes?.color);
+      const tex = obj.userData.projTex || null;
+      const bounds = obj.userData.localBounds || null;
+      obj.material?.dispose();
+      obj.material = buildMaterial(hasCol, tex, bounds);
+    }
   });
 }
 
@@ -207,18 +377,8 @@ function enhanceVertexColors(geometry) {
   colAttr.needsUpdate = true;
 }
 
-function refreshAllMaterials() {
-  stageGroup.traverse((obj) => {
-    if (obj.isMesh && obj.geometry) {
-      const hasCol = Boolean(obj.geometry.attributes?.color);
-      obj.material?.dispose();
-      obj.material = buildMaterial(hasCol);
-    }
-  });
-}
-
-function normalizeAndOrientModel(root, targetHeight = 1.18) {
-  // New HD 224 GLBs are already exported upright (Y-up) and Laplacian-smoothed!
+function normalizeAndOrientModel(root, targetHeight = 1.18, projTex = null) {
+  // Ultra-HD 320 / HD 224 GLBs are already exported upright (Y-up) and Laplacian-smoothed!
   root.rotation.set(0, 0, 0);
   root.updateMatrixWorld(true);
 
@@ -229,7 +389,7 @@ function normalizeAndOrientModel(root, targetHeight = 1.18) {
     if (obj.isMesh && obj.geometry) {
       const geo = obj.geometry;
 
-      // Save pristine raw positions for toggling Smooth on/off
+      // Save pristine raw positions for toggling Extra Smooth on/off
       if (!geo.userData.rawPositions && geo.attributes.position) {
         geo.userData.rawPositions = new Float32Array(geo.attributes.position.array);
       }
@@ -238,13 +398,16 @@ function normalizeAndOrientModel(root, targetHeight = 1.18) {
         smoothGeometryPositions(geo, 2, 0.45);
       }
 
-      // TripoSR GLBs ship WITHOUT normals — computing them makes lighting & shading smooth!
-      // HD GLBs already have lifted bright vertex colors baked in (skip double-gamma lift).
       geo.computeVertexNormals();
+      geo.computeBoundingBox();
+      const localBounds = geo.boundingBox ? geo.boundingBox.clone() : null;
+
+      obj.userData.projTex = projTex;
+      obj.userData.localBounds = localBounds;
 
       const hasCol = Boolean(geo.attributes?.color);
       obj.material?.dispose();
-      obj.material = buildMaterial(hasCol);
+      obj.material = buildMaterial(hasCol, projTex, localBounds);
       obj.castShadow = true;
       obj.receiveShadow = true;
 
@@ -311,14 +474,18 @@ function applySkinTint() {
 
 function loadGlb(relPath, label, { asOverlay = false } = {}) {
   const url = encodeURI(MODEL_ROOT + relPath);
+  const pngUrl = thumbFor(relPath);
   setStatus(`Loading ${label}…`);
+
+  const projPromise = loadCrispProjectionTexture(pngUrl);
 
   loader.load(
     url,
-    (gltf) => {
+    async (gltf) => {
+      const projTex = await projPromise;
       const target = asOverlay ? capHolder : mainHolder;
       disposeGroup(target);
-      const { wrap, verts, tris } = normalizeAndOrientModel(gltf.scene, asOverlay ? 0.55 : 1.18);
+      const { wrap, verts, tris } = normalizeAndOrientModel(gltf.scene, asOverlay ? 0.55 : 1.18, projTex);
       target.add(wrap);
 
       if (asOverlay) {
@@ -560,6 +727,19 @@ document.getElementById('btn-float').addEventListener('click', (e) => {
   state.idleBob = !state.idleBob;
   e.currentTarget.classList.toggle('active', state.idleBob);
   e.currentTarget.setAttribute('aria-pressed', String(state.idleBob));
+});
+
+document.getElementById('btn-crisp').addEventListener('click', (e) => {
+  state.crispProjection = !state.crispProjection;
+  e.currentTarget.classList.toggle('active', state.crispProjection);
+  e.currentTarget.setAttribute('aria-pressed', String(state.crispProjection));
+  refreshAllMaterials();
+});
+
+document.getElementById('btn-flip-proj').addEventListener('click', (e) => {
+  state.projAxis = (state.projAxis + 1) % projAxes.length;
+  e.currentTarget.textContent = `Proj: ${projAxes[state.projAxis].label}`;
+  refreshAllMaterials();
 });
 
 document.getElementById('btn-smooth').addEventListener('click', (e) => {
