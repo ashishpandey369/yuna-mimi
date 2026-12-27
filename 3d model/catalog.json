@@ -1,0 +1,293 @@
+{
+  "character": {
+    "name": "Yuna",
+    "version": "1.0.0",
+    "baseModel": "base/yuna_base_front.glb",
+    "turnaroundReference": "base/yuna_base_turnaround.jpg",
+    "proportions": "chibi_2.5_head",
+    "defaultLoadout": {
+      "hair": "hair_wavy_burgundy",
+      "dress": "dress_default_street",
+      "cap": "none",
+      "skinTone": "skin_fair_warm"
+    },
+    "requiredExpressions": [
+      "neutral",
+      "happy",
+      "blush",
+      "pout",
+      "angry",
+      "sad",
+      "dizzy",
+      "sleepy",
+      "wink",
+      "surprised",
+      "blink",
+      "aa",
+      "ih",
+      "ou",
+      "ee",
+      "oh"
+    ],
+    "requiredAnimations": [
+      "idle",
+      "wave",
+      "happy_dance",
+      "drag_dangle",
+      "toss_fall",
+      "dizzy_recover",
+      "sit_edge",
+      "sit_floor",
+      "gaming_controller",
+      "music_headphones",
+      "watch_video",
+      "phone_scroll",
+      "reading_book",
+      "sleep_blanket",
+      "blowing_kiss",
+      "peek_side"
+    ]
+  },
+  "hairs": [
+    {
+      "id": "hair_wavy_burgundy",
+      "label": "Long Wavy Burgundy",
+      "file": "hairs/hair_wavy_burgundy.glb",
+      "color": "#4E1A2D",
+      "attachBone": "head",
+      "springBones": true,
+      "default": true
+    },
+    {
+      "id": "hair_ponytail_burgundy",
+      "label": "High Ponytail (Burgundy)",
+      "file": "hairs/hair_ponytail_burgundy.glb",
+      "color": "#4E1A2D",
+      "attachBone": "head",
+      "springBones": true
+    },
+    {
+      "id": "hair_bob_lightbrown",
+      "label": "Fluffy Bob (Light Brown)",
+      "file": "hairs/hair_bob_lightbrown.glb",
+      "color": "#A6826B",
+      "attachBone": "head",
+      "springBones": true
+    },
+    {
+      "id": "hair_twinbuns_brown",
+      "label": "Strawberry Twin Buns",
+      "file": "hairs/hair_twinbuns_brown.glb",
+      "color": "#5C3536",
+      "attachBone": "head",
+      "springBones": true
+    },
+    {
+      "id": "hair_wavy_silver",
+      "label": "Long Wavy Silver",
+      "file": "hairs/hair_wavy_silver.glb",
+      "color": "#C9CAD8",
+      "attachBone": "head",
+      "springBones": true
+    },
+    {
+      "id": "hair_sidepony_honey",
+      "label": "Side Ponytail (Honey)",
+      "file": "hairs/hair_sidepony_honey.glb",
+      "color": "#9B7157",
+      "attachBone": "head",
+      "springBones": true
+    },
+    {
+      "id": "hair_bob_cyber",
+      "label": "Cyber Pop Bob",
+      "file": "hairs/hair_bob_cyber.glb",
+      "color": "#4BB4C4",
+      "attachBone": "head",
+      "springBones": true
+    },
+    {
+      "id": "hair_wavy_blonde",
+      "label": "Idol Waves (Blonde)",
+      "file": "hairs/hair_wavy_blonde.glb",
+      "color": "#F0D28B",
+      "attachBone": "head",
+      "springBones": true
+    }
+  ],
+  "dresses": [
+    {
+      "id": "dress_default_street",
+      "label": "Black Sweater & Cargo Pants",
+      "file": "dress/dress_default_street.glb",
+      "category": "casual",
+      "default": true
+    },
+    {
+      "id": "dress_pink_cat_hoodie",
+      "label": "Pink Cat-Ear Hoodie",
+      "file": "dress/dress_pink_cat_hoodie.glb",
+      "category": "cozy"
+    },
+    {
+      "id": "dress_bear_onesie",
+      "label": "Cream Bear Onesie",
+      "file": "dress/dress_bear_onesie.glb",
+      "category": "sleepwear"
+    },
+    {
+      "id": "dress_black_cat_hoodie",
+      "label": "Black Cat Hoodie",
+      "file": "dress/dress_black_cat_hoodie.glb",
+      "category": "cozy"
+    },
+    {
+      "id": "dress_princess_gothic",
+      "label": "Black & Pink Princess Dress",
+      "file": "dress/dress_princess_gothic.glb",
+      "category": "dress"
+    },
+    {
+      "id": "dress_cozy_gamer",
+      "label": "Lavender Gamer Hoodie & Skirt",
+      "file": "dress/dress_cozy_gamer.glb",
+      "category": "casual"
+    },
+    {
+      "id": "dress_strawberry_cafe",
+      "label": "Strawberry Cafe Apron Dress",
+      "file": "dress/dress_strawberry_cafe.glb",
+      "category": "dress"
+    },
+    {
+      "id": "dress_winter_scarf",
+      "label": "Winter Cardigan & Plaid Skirt",
+      "file": "dress/dress_winter_scarf.glb",
+      "category": "seasonal"
+    }
+  ],
+  "caps": [
+    {
+      "id": "none",
+      "label": "None",
+      "file": null,
+      "attachBone": "head",
+      "default": true
+    },
+    {
+      "id": "cap_cat_headphones",
+      "label": "Cat-Ear Headphones",
+      "file": "caps/cap_cat_headphones.glb",
+      "attachBone": "head"
+    },
+    {
+      "id": "cap_sunglasses",
+      "label": "Black Sunglasses",
+      "file": "caps/cap_sunglasses.glb",
+      "attachBone": "head"
+    },
+    {
+      "id": "cap_pink_bow",
+      "label": "Pink Satin Bow",
+      "file": "caps/cap_pink_bow.glb",
+      "attachBone": "head"
+    },
+    {
+      "id": "cap_princess_crown",
+      "label": "Gold Mini Crown",
+      "file": "caps/cap_princess_crown.glb",
+      "attachBone": "head"
+    },
+    {
+      "id": "cap_witch_hat",
+      "label": "Starry Witch Hat",
+      "file": "caps/cap_witch_hat.glb",
+      "attachBone": "head"
+    },
+    {
+      "id": "cap_pink_beret",
+      "label": "Coral Artist Beret",
+      "file": "caps/cap_pink_beret.glb",
+      "attachBone": "head"
+    },
+    {
+      "id": "cap_winter_earmuffs",
+      "label": "Red Winter Earmuffs",
+      "file": "caps/cap_winter_earmuffs.glb",
+      "attachBone": "head"
+    },
+    {
+      "id": "cap_cyber_visor",
+      "label": "Cyber Visor Goggles",
+      "file": "caps/cap_cyber_visor.glb",
+      "attachBone": "head"
+    },
+    {
+      "id": "cap_bunny_baseball",
+      "label": "White Bunny Baseball Cap",
+      "file": "caps/cap_bunny_baseball.glb",
+      "attachBone": "head"
+    }
+  ],
+  "skinTones": [
+    {
+      "id": "skin_fair_warm",
+      "label": "Fair Warm (Default)",
+      "hex": "#FFE2D1",
+      "shadowHex": "#E8B8A2",
+      "blushHex": "#FF9AA2",
+      "file": "skin tone/skin_fair_warm.json",
+      "default": true
+    },
+    {
+      "id": "skin_porcelain",
+      "label": "Porcelain Peach",
+      "hex": "#FFF0E6",
+      "shadowHex": "#E5C1B5",
+      "blushHex": "#FFA8B5",
+      "file": "skin tone/skin_porcelain.json"
+    },
+    {
+      "id": "skin_light_neutral",
+      "label": "Light Neutral",
+      "hex": "#F5D0B8",
+      "shadowHex": "#D4A387",
+      "blushHex": "#F48C94",
+      "file": "skin tone/skin_light_neutral.json"
+    },
+    {
+      "id": "skin_warm_honey",
+      "label": "Warm Honey",
+      "hex": "#E3B28E",
+      "shadowHex": "#BE8460",
+      "blushHex": "#E27D78",
+      "file": "skin tone/skin_warm_honey.json"
+    },
+    {
+      "id": "skin_golden_tan",
+      "label": "Golden Tan",
+      "hex": "#C9926B",
+      "shadowHex": "#9F6A47",
+      "blushHex": "#D16B66",
+      "file": "skin tone/skin_golden_tan.json"
+    },
+    {
+      "id": "skin_rich_caramel",
+      "label": "Rich Caramel",
+      "hex": "#9E6B4B",
+      "shadowHex": "#754A30",
+      "blushHex": "#C46362",
+      "file": "skin tone/skin_rich_caramel.json"
+    }
+  ],
+  "props": [
+    { "id": "prop_white_kitty", "label": "White Kitty", "file": "props/prop_white_kitty.glb" },
+    { "id": "prop_bunny_plush", "label": "Bunny Plush", "file": "props/prop_bunny_plush.glb" },
+    { "id": "prop_penguin_plush", "label": "Penguin Plush", "file": "props/prop_penguin_plush.glb" },
+    { "id": "prop_game_controller", "label": "Game Controller", "file": "props/prop_game_controller.glb" },
+    { "id": "prop_laptop", "label": "Cat Laptop", "file": "props/prop_laptop.glb" },
+    { "id": "prop_book", "label": "Bunny Book", "file": "props/prop_book.glb" },
+    { "id": "prop_phone", "label": "Mini Phone", "file": "props/prop_phone.glb" },
+    { "id": "prop_blanket", "label": "Sleep Blanket", "file": "props/prop_blanket.glb" }
+  ]
+}
