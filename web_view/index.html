@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yuna — 3D Wardrobe & Companion Viewer</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <div>
+          <h1>Yuna 3D Viewer</h1>
+          <p class="subtitle">All 26 generated models • Base, Hairs, Dress, Caps & Skin Tones</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-gallery" class="btn btn-soft" type="button">All Models</button>
+        <button id="btn-toss" class="btn btn-accent" type="button">Toss Yuna</button>
+        <button id="btn-reset" class="btn" type="button" title="Reset camera">Reset View</button>
+      </div>
+    </header>
+
+    <!-- Main Layout -->
+    <main class="workspace">
+      <!-- 3D Viewport -->
+      <section class="viewport-wrap" aria-label="3D model viewport">
+        <canvas id="scene"></canvas>
+
+        <!-- Loading / Status Pill -->
+        <div id="status-pill" class="status-pill" role="status" aria-live="polite">
+          Loading catalog…
+        </div>
+
+        <!-- Floating Quick Controls -->
+        <div class="viewport-hud">
+          <button id="btn-rotate" class="chip active" type="button" aria-pressed="true">Auto-Rotate</button>
+          <button id="btn-float" class="chip active" type="button" aria-pressed="true">Idle Bob</button>
+          <button id="btn-wireframe" class="chip" type="button" aria-pressed="false">Wireframe</button>
+          <button id="btn-bg" class="chip" type="button">BG: Pastel</button>
+        </div>
+
+        <!-- Model Telemetry -->
+        <div id="model-info" class="model-info">
+          <strong id="info-name">Yuna Base</strong>
+          <span id="info-stats">Drag to rotate • Scroll to zoom</span>
+        </div>
+      </section>
+
+      <!-- Side Wardrobe Drawer -->
+      <aside class="sidebar" aria-label="Wardrobe controls">
+        <nav class="tabs" role="tablist" aria-label="Asset categories">
+          <button class="tab active" role="tab" aria-selected="true" data-tab="base" type="button">Base</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="hairs" type="button">Hairs</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="dress" type="button">Dress</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="caps" type="button">Caps</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="skin" type="button">Skin</button>
+        </nav>
+
+        <div id="panel-content" class="panel-content">
+          <!-- Populated dynamically from ../3d model/catalog.json -->
+        </div>
+
+        <!-- Cap Attachment Tuning (visible when Cap overlay is active) -->
+        <div id="cap-controls" class="cap-controls" hidden>
+          <div class="cap-controls-head">
+            <span>Cap Overlay Fit</span>
+            <button id="btn-clear-cap" class="btn-link" type="button">Remove Cap</button>
+          </div>
+          <label class="slider-row">
+            <span>Height</span>
+            <input id="cap-y" type="range" min="0.2" max="1.6" step="0.01" value="0.92" />
+            <output id="cap-y-val">0.92</output>
+          </label>
+          <label class="slider-row">
+            <span>Depth</span>
+            <input id="cap-z" type="range" min="-0.6" max="0.6" step="0.01" value="0.00" />
+            <output id="cap-z-val">0.00</output>
+          </label>
+          <label class="slider-row">
+            <span>Scale</span>
+            <input id="cap-scale" type="range" min="0.25" max="1.4" step="0.01" value="0.62" />
+            <output id="cap-scale-val">0.62</output>
+          </label>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- All Models Gallery Dialog -->
+  <dialog id="gallery-dialog" class="gallery-dialog">
+    <div class="dialog-head">
+      <h2>All Yuna 3D Assets</h2>
+      <button id="btn-close-gallery" class="btn" type="button">Close</button>
+    </div>
+    <div id="gallery-grid" class="gallery-grid"></div>
+  </dialog>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
