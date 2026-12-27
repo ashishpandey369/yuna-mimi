@@ -15,7 +15,7 @@ const state = {
   selectedSkin: 'skin_fair_warm',
   autoRotate: true,
   idleBob: true,
-  smoothMesh: true,
+  smoothMesh: false,
   unlitColor: false,
   wireframe: false,
   extraYaw: 0,
@@ -218,9 +218,8 @@ function refreshAllMaterials() {
 }
 
 function normalizeAndOrientModel(root, targetHeight = 1.18) {
-  // Fix TripoSR + scikit-image axis order:
-  // Original GLB has head along +X and feet along -X, so rotate +90° around Z to stand upright.
-  root.rotation.set(0, 0, Math.PI / 2);
+  // New HD 224 GLBs are already exported upright (Y-up) and Laplacian-smoothed!
+  root.rotation.set(0, 0, 0);
   root.updateMatrixWorld(true);
 
   let verts = 0;
@@ -240,8 +239,8 @@ function normalizeAndOrientModel(root, targetHeight = 1.18) {
       }
 
       // TripoSR GLBs ship WITHOUT normals — computing them makes lighting & shading smooth!
+      // HD GLBs already have lifted bright vertex colors baked in (skip double-gamma lift).
       geo.computeVertexNormals();
-      enhanceVertexColors(geo);
 
       const hasCol = Boolean(geo.attributes?.color);
       obj.material?.dispose();
