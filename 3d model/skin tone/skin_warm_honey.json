@@ -1,0 +1,11 @@
+{
+  "id": "skin_warm_honey",
+  "label": "Warm Honey",
+  "targetMeshes": ["Body_Skin", "Face_Skin"],
+  "baseColor": "#E3B28E",
+  "shadowColor": "#BE8460",
+  "blushColor": "#E27D78",
+  "blushOpacity": 0.42,
+  "rimColor": "#FFE6D0",
+  "rimIntensity": 0.18
+}
