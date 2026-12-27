@@ -1,0 +1,11 @@
+{
+  "id": "skin_golden_tan",
+  "label": "Golden Tan",
+  "targetMeshes": ["Body_Skin", "Face_Skin"],
+  "baseColor": "#C9926B",
+  "shadowColor": "#9F6A47",
+  "blushColor": "#D16B66",
+  "blushOpacity": 0.4,
+  "rimColor": "#F8D5B8",
+  "rimIntensity": 0.16
+}

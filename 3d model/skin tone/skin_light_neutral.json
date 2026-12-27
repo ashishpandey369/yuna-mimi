@@ -1,0 +1,11 @@
+{
+  "id": "skin_light_neutral",
+  "label": "Light Neutral",
+  "targetMeshes": ["Body_Skin", "Face_Skin"],
+  "baseColor": "#F5D0B8",
+  "shadowColor": "#D4A387",
+  "blushColor": "#F48C94",
+  "blushOpacity": 0.45,
+  "rimColor": "#FFF0E5",
+  "rimIntensity": 0.18
+}

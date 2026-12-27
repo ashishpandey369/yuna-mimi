@@ -1,0 +1,11 @@
+{
+  "id": "skin_porcelain",
+  "label": "Porcelain Peach",
+  "targetMeshes": ["Body_Skin", "Face_Skin"],
+  "baseColor": "#FFF0E6",
+  "shadowColor": "#E5C1B5",
+  "blushColor": "#FFA8B5",
+  "blushOpacity": 0.5,
+  "rimColor": "#FFFFFF",
+  "rimIntensity": 0.22
+}

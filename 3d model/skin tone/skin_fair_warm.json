@@ -1,0 +1,11 @@
+{
+  "id": "skin_fair_warm",
+  "label": "Fair Warm (Default)",
+  "targetMeshes": ["Body_Skin", "Face_Skin"],
+  "baseColor": "#FFE2D1",
+  "shadowColor": "#E8B8A2",
+  "blushColor": "#FF9AA2",
+  "blushOpacity": 0.45,
+  "rimColor": "#FFF5EE",
+  "rimIntensity": 0.2
+}

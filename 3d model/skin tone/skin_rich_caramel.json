@@ -1,0 +1,11 @@
+{
+  "id": "skin_rich_caramel",
+  "label": "Rich Caramel",
+  "targetMeshes": ["Body_Skin", "Face_Skin"],
+  "baseColor": "#9E6B4B",
+  "shadowColor": "#754A30",
+  "blushColor": "#C46362",
+  "blushOpacity": 0.38,
+  "rimColor": "#E8BE9E",
+  "rimIntensity": 0.16
+}
