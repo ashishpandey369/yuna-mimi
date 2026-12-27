@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Yuna",
+  "version": "0.1.0",
+  "identifier": "com.yuna.companion",
+  "build": {
+    "frontendDist": "../web_view"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Yuna Companion",
+        "width": 420,
+        "height": 540,
+        "resizable": true,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  }
+}
