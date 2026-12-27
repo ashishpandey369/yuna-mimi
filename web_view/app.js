@@ -14,15 +14,18 @@ const state = {
   selectedSkin: 'skin_fair_warm',
   autoRotate: true,
   idleBob: true,
+  smoothMesh: true,
+  unlitColor: false,
   wireframe: false,
-  bgMode: 0, // 0 pastel, 1 studio light, 2 dark
+  extraYaw: 0,
+  bgMode: 0,
   tossTime: -1,
 };
 
 const bgPresets = [
-  { label: 'Pastel', css: 'radial-gradient(circle at 50% 35%, #fff5f8 0%, #f5dce6 100%)', fog: 0xf7e3eb },
-  { label: 'Light', css: 'radial-gradient(circle at 50% 35%, #ffffff 0%, #e9ebf0 100%)', fog: 0xedeff3 },
-  { label: 'Dark', css: 'radial-gradient(circle at 50% 35%, #2d2433 0%, #16111a 100%)', fog: 0x1e1824 },
+  { label: 'Pastel', css: 'radial-gradient(circle at 50% 35%, #fff5f8 0%, #f5dce6 100%)' },
+  { label: 'Light', css: 'radial-gradient(circle at 50% 35%, #ffffff 0%, #e9ebf0 100%)' },
+  { label: 'Dark', css: 'radial-gradient(circle at 50% 35%, #2d2433 0%, #16111a 100%)' },
 ];
 
 // DOM
@@ -43,49 +46,48 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.05;
 
 const scene = new THREE.Scene();
 
 const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 50);
-camera.position.set(0, 1.05, 2.9);
+camera.position.set(0, 1.05, 2.85);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.07;
 controls.target.set(0, 0.58, 0);
-controls.minDistance = 0.8;
+controls.minDistance = 0.7;
 controls.maxDistance = 7;
 
-// Soft Pastel Studio Lighting
-const hemi = new THREE.HemisphereLight(0xfff4f8, 0xdfc3d0, 1.35);
+// Clean Neutral Studio Lighting (preserves true vertex colors!)
+const hemi = new THREE.HemisphereLight(0xffffff, 0xe8e2ea, 1.85);
 scene.add(hemi);
 
-const keyLight = new THREE.DirectionalLight(0xfff7f2, 1.45);
-keyLight.position.set(2.5, 4, 3);
+const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+keyLight.position.set(2.5, 4.0, 3.5);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(1024, 1024);
 keyLight.shadow.radius = 4;
 scene.add(keyLight);
 
-const rimLight = new THREE.DirectionalLight(0xf6c1d7, 0.9);
-rimLight.position.set(-2.5, 2.2, -2.5);
-scene.add(rimLight);
+const fillLight = new THREE.DirectionalLight(0xf6f6ff, 0.85);
+fillLight.position.set(-3.0, 2.0, 2.5);
+scene.add(fillLight);
 
-const skinFill = new THREE.PointLight(0xffe2d1, 0.8, 8);
-skinFill.position.set(0, 1.4, 2.2);
-scene.add(skinFill);
+const rimLight = new THREE.DirectionalLight(0xffffff, 0.9);
+rimLight.position.set(0, 2.5, -3.5);
+scene.add(rimLight);
 
 // Soft Contact Shadow Ground
 const floor = new THREE.Mesh(
   new THREE.CircleGeometry(1.5, 48),
-  new THREE.ShadowMaterial({ opacity: 0.18 })
+  new THREE.ShadowMaterial({ opacity: 0.16 })
 );
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
 
-// Root character group for idle bob + toss physics
 const stageGroup = new THREE.Group();
 scene.add(stageGroup);
 
@@ -105,47 +107,144 @@ function setStatus(text, autoHide = false) {
   }
 }
 
-function normalizeModel(root, targetHeight = 1.18) {
-  const box = new THREE.Box3().setFromObject(root);
-  const size = new THREE.Vector3();
-  const center = new THREE.Vector3();
-  box.getSize(size);
-  box.getCenter(center);
+// Fast in-place Laplacian mesh smoother for marching-cubes GLBs
+function smoothGeometryPositions(geometry, iterations = 2, factor = 0.45) {
+  const posAttr = geometry.attributes.position;
+  const index = geometry.index;
+  if (!posAttr || !index) return;
 
-  const maxDim = Math.max(size.y, size.x, size.z, 0.001);
-  const scale = targetHeight / maxDim;
-  root.scale.setScalar(scale);
+  const vCount = posAttr.count;
+  const pos = posAttr.array;
+  const idx = index.array;
 
-  // Recompute bounds after scaling so feet sit cleanly on y = 0
-  const scaledBox = new THREE.Box3().setFromObject(root);
-  const scaledCenter = new THREE.Vector3();
-  scaledBox.getCenter(scaledCenter);
-  root.position.x -= scaledCenter.x;
-  root.position.z -= scaledCenter.z;
-  root.position.y -= scaledBox.min.y;
+  // Build adjacency sums cleanly using typed arrays (no GC churn)
+  const sum = new Float32Array(vCount * 3);
+  const cnt = new Uint16Array(vCount);
+
+  for (let iter = 0; iter < iterations; iter++) {
+    sum.fill(0);
+    cnt.fill(0);
+    for (let i = 0; i < idx.length; i += 3) {
+      const a = idx[i];
+      const b = idx[i + 1];
+      const c = idx[i + 2];
+
+      const ax = pos[a * 3], ay = pos[a * 3 + 1], az = pos[a * 3 + 2];
+      const bx = pos[b * 3], by = pos[b * 3 + 1], bz = pos[b * 3 + 2];
+      const cx = pos[c * 3], cy = pos[c * 3 + 1], cz = pos[c * 3 + 2];
+
+      sum[a * 3] += bx + cx; sum[a * 3 + 1] += by + cy; sum[a * 3 + 2] += bz + cz; cnt[a] += 2;
+      sum[b * 3] += ax + cx; sum[b * 3 + 1] += ay + cy; sum[b * 3 + 2] += az + cz; cnt[b] += 2;
+      sum[c * 3] += ax + bx; sum[c * 3 + 1] += ay + by; sum[c * 3 + 2] += az + bz; cnt[c] += 2;
+    }
+
+    for (let v = 0; v < vCount; v++) {
+      const n = cnt[v];
+      if (n === 0) continue;
+      const o = v * 3;
+      const avgX = sum[o] / n;
+      const avgY = sum[o + 1] / n;
+      const avgZ = sum[o + 2] / n;
+      pos[o] += (avgX - pos[o]) * factor;
+      pos[o + 1] += (avgY - pos[o + 1]) * factor;
+      pos[o + 2] += (avgZ - pos[o + 2]) * factor;
+    }
+  }
+  posAttr.needsUpdate = true;
+}
+
+function buildMaterial(hasVertexColors) {
+  if (state.unlitColor) {
+    return new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      vertexColors: hasVertexColors,
+      wireframe: state.wireframe,
+      side: THREE.DoubleSide,
+    });
+  }
+  return new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: hasVertexColors,
+    roughness: 0.78,
+    metalness: 0.0,
+    wireframe: state.wireframe,
+    flatShading: false,
+    side: THREE.DoubleSide,
+  });
+}
+
+function refreshAllMaterials() {
+  stageGroup.traverse((obj) => {
+    if (obj.isMesh && obj.geometry) {
+      const hasCol = Boolean(obj.geometry.attributes?.color);
+      obj.material?.dispose();
+      obj.material = buildMaterial(hasCol);
+    }
+  });
+}
+
+function normalizeAndOrientModel(root, targetHeight = 1.18) {
+  // Fix TripoSR + scikit-image axis order:
+  // Original GLB has head along +X and feet along -X, so rotate +90° around Z to stand upright.
+  root.rotation.set(0, 0, Math.PI / 2);
+  root.updateMatrixWorld(true);
 
   let verts = 0;
   let tris = 0;
+
   root.traverse((obj) => {
-    if (obj.isMesh) {
+    if (obj.isMesh && obj.geometry) {
+      const geo = obj.geometry;
+
+      // Save pristine raw positions for toggling Smooth on/off
+      if (!geo.userData.rawPositions && geo.attributes.position) {
+        geo.userData.rawPositions = new Float32Array(geo.attributes.position.array);
+      }
+
+      if (state.smoothMesh) {
+        smoothGeometryPositions(geo, 2, 0.45);
+      }
+
+      // TripoSR GLBs ship WITHOUT normals — computing them makes lighting & shading smooth!
+      geo.computeVertexNormals();
+
+      const hasCol = Boolean(geo.attributes?.color);
+      obj.material?.dispose();
+      obj.material = buildMaterial(hasCol);
       obj.castShadow = true;
       obj.receiveShadow = true;
-      if (obj.geometry) {
-        const pos = obj.geometry.attributes.position;
-        if (pos) verts += pos.count;
-        tris += obj.geometry.index ? obj.geometry.index.count / 3 : (pos ? pos.count / 3 : 0);
-      }
-      // Enable vertex colors nicely if TripoSR exported them
-      if (obj.material) {
-        obj.material.wireframe = state.wireframe;
-        if (obj.geometry?.attributes?.color) {
-          obj.material.vertexColors = true;
-        }
-        obj.material.needsUpdate = true;
-      }
+
+      const pos = geo.attributes.position;
+      if (pos) verts += pos.count;
+      tris += geo.index ? geo.index.count / 3 : (pos ? pos.count / 3 : 0);
     }
   });
-  return { verts, tris: Math.round(tris) };
+
+  // Compute upright bounding box and normalize height + sit feet on y = 0
+  const wrap = new THREE.Group();
+  wrap.add(root);
+  wrap.updateMatrixWorld(true);
+
+  const box = new THREE.Box3().setFromObject(wrap);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+
+  const maxDim = Math.max(size.y, size.x, size.z, 0.001);
+  const scale = targetHeight / maxDim;
+  wrap.scale.setScalar(scale);
+  wrap.updateMatrixWorld(true);
+
+  const scaledBox = new THREE.Box3().setFromObject(wrap);
+  const scaledCenter = new THREE.Vector3();
+  scaledBox.getCenter(scaledCenter);
+  wrap.position.x -= scaledCenter.x;
+  wrap.position.z -= scaledCenter.z;
+  wrap.position.y -= scaledBox.min.y;
+
+  // Center front-facing yaw
+  wrap.rotation.y = state.extraYaw;
+
+  return { wrap, verts, tris: Math.round(tris) };
 }
 
 function disposeGroup(group) {
@@ -163,10 +262,16 @@ function disposeGroup(group) {
 
 function applySkinTint() {
   if (!state.catalog) return;
+  if (state.selectedSkin === 'skin_fair_warm') {
+    // Keep neutral white studio lighting by default so model colors stay accurate
+    hemi.color.set(0xffffff);
+    hemi.groundColor.set(0xe8e2ea);
+    keyLight.color.set(0xffffff);
+    return;
+  }
   const preset = state.catalog.skinTones.find((s) => s.id === state.selectedSkin);
   if (!preset) return;
-  skinFill.color.set(preset.hex);
-  rimLight.color.set(preset.blushHex);
+  keyLight.color.set(preset.hex);
   hemi.groundColor.set(preset.shadowHex);
 }
 
@@ -179,10 +284,8 @@ function loadGlb(relPath, label, { asOverlay = false } = {}) {
     (gltf) => {
       const target = asOverlay ? capHolder : mainHolder;
       disposeGroup(target);
-      const model = gltf.scene;
-      // TripoSR sometimes exports facing sideways; keep neutral front orientation
-      const stats = normalizeModel(model, asOverlay ? 0.55 : 1.18);
-      target.add(model);
+      const { wrap, verts, tris } = normalizeAndOrientModel(gltf.scene, asOverlay ? 0.55 : 1.18);
+      target.add(wrap);
 
       if (asOverlay) {
         applyCapTransform();
@@ -190,7 +293,7 @@ function loadGlb(relPath, label, { asOverlay = false } = {}) {
       } else {
         state.selectedMain = relPath;
         infoName.textContent = label;
-        infoStats.textContent = `${stats.verts.toLocaleString()} verts • ${stats.tris.toLocaleString()} tris`;
+        infoStats.textContent = `${verts.toLocaleString()} verts • ${tris.toLocaleString()} tris`;
       }
       applySkinTint();
       setStatus(`Loaded ${label}`, true);
@@ -226,12 +329,12 @@ function renderPanel() {
     const grid = document.createElement('div');
     grid.className = 'card-grid';
     grid.appendChild(makeCard({
-      label: 'Yuna Base (Front)',
-      meta: 'Shared base .glb',
+      label: 'Yuna Base (Full Body)',
+      meta: 'Full body w/ legs',
       thumb: thumbFor('base/yuna_base_front.glb'),
       selected: state.selectedMain === 'base/yuna_base_front.glb',
       onClick: () => {
-        loadGlb('base/yuna_base_front.glb', 'Yuna Base (Front)');
+        loadGlb('base/yuna_base_front.glb', 'Yuna Base (Full Body)');
         renderPanel();
       },
     }));
@@ -245,12 +348,19 @@ function renderPanel() {
   }
 
   if (state.activeTab === 'hairs') {
+    const hint = document.createElement('div');
+    hint.className = 'ref-box';
+    hint.style.marginTop = '0';
+    hint.style.marginBottom = '10px';
+    hint.innerHTML = `<p style="margin:0;font-size:12px;color:#7b616e;">Hair models are <strong>head-and-shoulders busts</strong> (no legs). Check the <strong>Base</strong> or <strong>Dress</strong> tab for full-body models.</p>`;
+    panelContent.appendChild(hint);
+
     const grid = document.createElement('div');
     grid.className = 'card-grid';
     state.catalog.hairs.forEach((h) => {
       grid.appendChild(makeCard({
         label: h.label,
-        meta: h.color,
+        meta: 'Bust • ' + h.color,
         thumb: thumbFor(h.file),
         selected: state.selectedMain === h.file,
         onClick: () => {
@@ -272,7 +382,7 @@ function renderPanel() {
     state.catalog.dresses.forEach((d) => {
       grid.appendChild(makeCard({
         label: d.label,
-        meta: d.category,
+        meta: 'Full body • ' + d.category,
         thumb: thumbFor(d.file),
         selected: state.selectedMain === d.file,
         onClick: () => {
@@ -350,11 +460,6 @@ function renderPanel() {
       list.appendChild(card);
     });
     panelContent.appendChild(list);
-
-    const note = document.createElement('div');
-    note.className = 'ref-box';
-    note.innerHTML = `<h3>Note</h3><p style="margin:0;font-size:12px;color:#7b616e;line-height:1.45;">Adjusts warm key/blush lighting live for preview. Once rigged as a <code>.vrm</code>, these presets directly tint <code>Body_Skin</code> &amp; <code>Face_Skin</code> textures.</p>`;
-    panelContent.appendChild(note);
   }
 }
 
@@ -374,9 +479,9 @@ function openGallery() {
   if (!state.catalog) return;
   galleryGrid.innerHTML = '';
   const all = [
-    { label: 'Yuna Base', file: 'base/yuna_base_front.glb', meta: 'Base' },
-    ...state.catalog.hairs.map((x) => ({ label: x.label, file: x.file, meta: 'Hair' })),
+    { label: 'Yuna Base', file: 'base/yuna_base_front.glb', meta: 'Full Body' },
     ...state.catalog.dresses.map((x) => ({ label: x.label, file: x.file, meta: 'Dress' })),
+    ...state.catalog.hairs.map((x) => ({ label: x.label, file: x.file, meta: 'Hair Bust' })),
     ...state.catalog.caps.filter((c) => c.file).map((x) => ({ label: x.label, file: x.file, meta: 'Cap' })),
   ];
   all.forEach((item) => {
@@ -423,15 +528,37 @@ document.getElementById('btn-float').addEventListener('click', (e) => {
   e.currentTarget.setAttribute('aria-pressed', String(state.idleBob));
 });
 
+document.getElementById('btn-smooth').addEventListener('click', (e) => {
+  state.smoothMesh = !state.smoothMesh;
+  e.currentTarget.classList.toggle('active', state.smoothMesh);
+  e.currentTarget.setAttribute('aria-pressed', String(state.smoothMesh));
+  stageGroup.traverse((obj) => {
+    if (obj.isMesh && obj.geometry?.userData?.rawPositions) {
+      obj.geometry.attributes.position.array.set(obj.geometry.userData.rawPositions);
+      if (state.smoothMesh) smoothGeometryPositions(obj.geometry, 2, 0.45);
+      obj.geometry.attributes.position.needsUpdate = true;
+      obj.geometry.computeVertexNormals();
+    }
+  });
+});
+
+document.getElementById('btn-unlit').addEventListener('click', (e) => {
+  state.unlitColor = !state.unlitColor;
+  e.currentTarget.classList.toggle('active', state.unlitColor);
+  e.currentTarget.setAttribute('aria-pressed', String(state.unlitColor));
+  refreshAllMaterials();
+});
+
 document.getElementById('btn-wireframe').addEventListener('click', (e) => {
   state.wireframe = !state.wireframe;
   e.currentTarget.classList.toggle('active', state.wireframe);
   e.currentTarget.setAttribute('aria-pressed', String(state.wireframe));
-  scene.traverse((obj) => {
-    if (obj.isMesh && obj.material) {
-      obj.material.wireframe = state.wireframe;
-    }
-  });
+  refreshAllMaterials();
+});
+
+document.getElementById('btn-turn').addEventListener('click', () => {
+  state.extraYaw = (state.extraYaw + Math.PI / 2) % (Math.PI * 2);
+  mainHolder.children.forEach((c) => { c.rotation.y = state.extraYaw; });
 });
 
 document.getElementById('btn-bg').addEventListener('click', (e) => {
@@ -447,7 +574,7 @@ document.getElementById('btn-toss').addEventListener('click', () => {
 });
 
 document.getElementById('btn-reset').addEventListener('click', () => {
-  camera.position.set(0, 1.05, 2.9);
+  camera.position.set(0, 1.05, 2.85);
   controls.target.set(0, 0.58, 0);
   stageGroup.rotation.set(0, 0, 0);
   controls.update();
@@ -509,7 +636,6 @@ function animate() {
   renderer.render(scene, camera);
 }
 
-// Init
 async function init() {
   resize();
   animate();
@@ -518,7 +644,7 @@ async function init() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     state.catalog = await res.json();
     renderPanel();
-    loadGlb(state.catalog.character.baseModel, 'Yuna Base (Front)');
+    loadGlb(state.catalog.character.baseModel, 'Yuna Base (Full Body)');
   } catch (err) {
     console.error(err);
     setStatus('Serve via HTTP (run start_viewer.bat) to load GLB files');
