@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const MODEL_ROOT = '../3d model/';
 const INPUT_ROOT = '../3d model/colab_inputs/';
@@ -46,9 +47,14 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.28;
 
 const scene = new THREE.Scene();
+
+// Studio environment map for soft glossy chibi toy reflections & shine
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.9;
 
 const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 50);
 camera.position.set(0, 1.05, 2.85);
@@ -162,15 +168,43 @@ function buildMaterial(hasVertexColors) {
       side: THREE.DoubleSide,
     });
   }
-  return new THREE.MeshStandardMaterial({
+  return new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     vertexColors: hasVertexColors,
-    roughness: 0.78,
-    metalness: 0.0,
+    roughness: 0.42,
+    metalness: 0.04,
+    clearcoat: 0.28,
+    clearcoatRoughness: 0.32,
+    sheen: 0.25,
+    sheenRoughness: 0.65,
+    sheenColor: new THREE.Color(0xfff0f5),
     wireframe: state.wireframe,
     flatShading: false,
     side: THREE.DoubleSide,
   });
+}
+
+// Lift crushed dark TripoSR vertex colors so skin, eyes, hair & outfit pop vividly
+function enhanceVertexColors(geometry) {
+  const colAttr = geometry.attributes.color;
+  if (!colAttr) return;
+  const isByte = colAttr.array instanceof Uint8Array || colAttr.array instanceof Uint16Array;
+  const maxVal = colAttr.array instanceof Uint16Array ? 65535 : (colAttr.array instanceof Uint8Array ? 255 : 1);
+  if (!geometry.userData.rawColors) {
+    geometry.userData.rawColors = colAttr.array.slice();
+  }
+  const src = geometry.userData.rawColors;
+  const dst = colAttr.array;
+  const itemSize = colAttr.itemSize;
+  for (let i = 0; i < colAttr.count; i++) {
+    const o = i * itemSize;
+    for (let c = 0; c < 3; c++) {
+      const v = Math.max(0, Math.min(1, src[o + c] / maxVal));
+      const lifted = Math.min(1, Math.pow(v, 0.58) * 1.12);
+      dst[o + c] = isByte ? Math.round(lifted * maxVal) : lifted;
+    }
+  }
+  colAttr.needsUpdate = true;
 }
 
 function refreshAllMaterials() {
@@ -207,6 +241,7 @@ function normalizeAndOrientModel(root, targetHeight = 1.18) {
 
       // TripoSR GLBs ship WITHOUT normals — computing them makes lighting & shading smooth!
       geo.computeVertexNormals();
+      enhanceVertexColors(geo);
 
       const hasCol = Boolean(geo.attributes?.color);
       obj.material?.dispose();
